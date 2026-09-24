@@ -1,0 +1,19 @@
+/*
+ * Optional: switch a relay on a GPIO instead of the board's LED.
+ * Build with:  -DEXTRA_DTC_OVERLAY_FILE=relay.overlay
+ * Change the port/pin to the one your relay is wired to, and use
+ * GPIO_ACTIVE_LOW if the relay turns on when the pin is low.
+ */
+/ {
+	relays {
+		compatible = "gpio-leds";
+		relay0: relay_0 {
+			gpios = <&gpio0 13 GPIO_ACTIVE_LOW>;
+			label = "Relay";
+		};
+	};
+
+	aliases {
+		relay0 = &relay0;
+	};
+};

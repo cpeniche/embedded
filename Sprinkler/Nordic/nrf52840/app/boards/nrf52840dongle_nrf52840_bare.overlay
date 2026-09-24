@@ -1,3 +1,5 @@
+#include "relay.overlay"
+
 &{/chosen}{
   zephyr,console = &uart0;        
   zephyr,shell-uart = &uart0;     
@@ -62,21 +64,6 @@
 	};
 };	
 
-&i2c0 {
-	bmp280:bmp280@76{
-		status = "okay";
-		compatible = "bosch,bmp280";
-		reg =<0x77>;
-		osrs-press = <1>;
-		osrs-temp = <1>;
-	};
-};
 
-/{
-	valve_1:valve{		
-		compatible = "pwm-valve";
-		pwms=<&pwm0 0 PWM_MSEC(20) PWM_POLARITY_NORMAL>;
-		min-pulse = <PWM_USEC(1000)>;
-		max-pulse = <PWM_USEC(2000)>;
-	};
-};
+
+
