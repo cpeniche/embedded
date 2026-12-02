@@ -8,7 +8,7 @@
 	relays {
 		compatible = "gpio-leds";
 		relay0: relay_0 {
-			gpios = <&gpio0 13 GPIO_ACTIVE_LOW>;
+			gpios = <&gpio0 19 GPIO_ACTIVE_LOW>;
 			label = "Relay";
 		};
 	};
