@@ -1,0 +1,75 @@
+{
+  // See https://go.microsoft.com/fwlink/?LinkId=733558
+  // for the documentation about the tasks.json format
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "command": "${command:workbench.action.files.saveAll}",
+      "label": "SaveAllFiles",
+      "type": "shell",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flash",
+      "type": "shell",
+      "command": "export PATH=$PATH:/home/vscode/.local/share/pipx/venvs/west/bin; cd ~/zephyr; west flash --skip-rebuild -r openocd -d ${workspaceFolder}/build",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Clean Build",
+      "type": "shell",
+      "command": "export PATH=$PATH:/home/vscode/.local/share/pipx/venvs/west/bin; cd ~/zephyr; west build -p always -b esp_wrover_kit/esp32/procpu ${workspaceFolder}/app -d ${workspaceFolder}/build -- -DOPENOCD=/home/vscode/openocd-esp32/bin/openocd",
+      "group": "build",
+      "dependsOn": ["SaveAllFiles"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "cd ~/zephyr; west build -p auto -b esp_wrover_kit/esp32/procpu ${workspaceFolder}/app -d ${workspaceFolder}/build -- -DOPENOCD=/home/vscode/openocd-esp32/bin/openocd",
+      "group": "build",
+      "dependsOn": ["SaveAllFiles"],
+      "dependsOrder": "sequence",
+      "problemMatcher": [],
+      "options": {
+        "env": {
+          "ZEPHYR_BASE": "/home/vscode/zephyr",
+          "ZEPHYR_SDK_INSTALL_DIR": "/home/vscode/zephyr-sdk-1.0.1"
+        }
+      }
+    },
+    {
+      "label": "Start OpenOCD Server",
+      "type": "shell",
+      "command": "/home/vscode/openocd-esp32/bin/openocd",
+      "args": [
+        "-f",
+        "/home/vscode/zephyr/boards/espressif/esp_wrover_kit/support/openocd.cfg" // on-board FT2232 JTAG + esp32 target
+        /* "-c",
+        "program ${workspaceFolder}/build/zephyr/zephyr.bin 0x10000 verify reset" // Replace with your target config
+        // Add any other necessary arguments*/
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": [
+        {
+          "owner": "openocd",
+          "severity": "info",
+          "pattern": {
+            "regexp": ".*",
+            "message": 0
+          },
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": "^Info : .*",
+            "endsPattern": "^(Error: .*|target halted)$"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Flashes with the "Flash" task, then debugs over the WROVER-KIT on-board FT2232 JTAG (JTAG jumpers fitted).
+      // appimage_offset must match CONFIG_FLASH_LOAD_OFFSET (see build/zephyr/.config).
+      "cwd": "${workspaceRoot}",
+      "executable": "${workspaceFolder}/build/zephyr/zephyr.elf",
+      "name": "ESP-WROVER-KIT OpenOCD",
+      "request": "launch",
+      "type": "cortex-debug",
+      "servertype": "openocd",
+      "serverpath": "${config:espOpenocdPath}",
+      "configFiles": [
+        "/home/vscode/zephyr/boards/espressif/esp_wrover_kit/support/openocd.cfg"
+      ],
+      "armToolchainPath": "${config:esp32ToolchainPath}",
+      "toolchainPrefix": "xtensa-espressif_esp32_zephyr-elf",
+      "gdbPath": "${config:esp32GDBPath}",
+      "preLaunchTask": "Flash",
+      "overrideLaunchCommands": [
+        "set remote hardware-watchpoint-limit 2",
+        "monitor esp appimage_offset 0x0",
+        "monitor reset halt",
+        "maintenance flush register-cache"
+      ],
+      "overrideRestartCommands": [
+        "monitor reset halt",
+        "maintenance flush register-cache"
+      ],
+      "runToEntryPoint": "main",
+      "showDevDebugOutput": "vscode",
+      "searchDir": []
+    },
+    {
+      // Attaches to the running firmware without flashing or resetting.
+      "cwd": "${workspaceRoot}",
+      "executable": "${workspaceFolder}/build/zephyr/zephyr.elf",
+      "name": "ESP-WROVER-KIT OpenOCD attach",
+      "request": "attach",
+      "type": "cortex-debug",
+      "servertype": "openocd",
+      "serverpath": "${config:espOpenocdPath}",
+      "configFiles": [
+        "/home/vscode/zephyr/boards/espressif/esp_wrover_kit/support/openocd.cfg"
+      ],
+      "armToolchainPath": "${config:esp32ToolchainPath}",
+      "toolchainPrefix": "xtensa-espressif_esp32_zephyr-elf",
+      "gdbPath": "${config:esp32GDBPath}",
+      "overrideAttachCommands": [
+        "set remote hardware-watchpoint-limit 2",
+        "monitor esp appimage_offset 0x0",
+        "monitor halt",
+        "maintenance flush register-cache"
+      ],
+      "showDevDebugOutput": "vscode",
+      "searchDir": []
+    }
+  ]
+}

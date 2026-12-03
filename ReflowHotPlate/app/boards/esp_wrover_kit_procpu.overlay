@@ -1,0 +1,43 @@
+/*
+ * ESP-WROVER-KIT v4.1: MAX31865 (PT1000, 4-wire) on the LCD's SPI3 bus.
+ *
+ * Wiring (the LCD already uses SCLK/MOSI/MISO; the MAX31865 only adds a chip select):
+ *   MAX31865 CLK -> GPIO19   (SPI3 SCLK, shared with LCD)
+ *   MAX31865 SDI -> GPIO23   (SPI3 MOSI, shared with LCD)
+ *   MAX31865 SDO -> GPIO25   (SPI3 MISO, shared with LCD)
+ *   MAX31865 CS  -> GPIO27
+ *
+ * SPI2's default pins (GPIO12-15) are the on-board JTAG pins, so SPI2 is not used.
+ * Both chip selects become GPIO-driven, so the hardware CS (GPIO22) is removed from
+ * the SPI3 pinmux and GPIO22 is listed first in cs-gpios for the LCD (reg 0).
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		rtd0 = &max31865;
+	};
+};
+
+&spim3_default {
+	group1 {
+		pinmux = <SPIM3_MISO_GPIO25>,
+			 <SPIM3_SCLK_GPIO19>;
+	};
+};
+
+&spi3 {
+	cs-gpios = <&gpio0 22 GPIO_ACTIVE_LOW>,	/* reg 0: ILI9341 LCD */
+		   <&gpio0 27 GPIO_ACTIVE_LOW>;	/* reg 1: MAX31865 */
+
+	max31865: max31865@1 {
+		compatible = "maxim,max31865";
+		reg = <1>;
+		spi-max-frequency = <1000000>;
+		resistance-at-zero = <1000>;	/* PT1000 */
+		resistance-reference = <4300>;	/* Rref on the board: 4300 (Adafruit) or 4000 */
+		filter-50hz;			/* remove for 60 Hz mains */
+		/* 4-wire RTD: leave maxim,3-wire out */
+	};
+};

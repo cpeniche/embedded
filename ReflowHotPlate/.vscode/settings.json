@@ -1,0 +1,60 @@
+{
+  "zephyrSDKVersion": "zephyr-sdk-1.0.1",
+  "esp32ToolchainPath": "/home/vscode/${config:zephyrSDKVersion}/gnu/xtensa-espressif_esp32_zephyr-elf/bin",
+  "esp32GDBPath": "/home/vscode/${config:zephyrSDKVersion}/gnu/xtensa-espressif_esp32_zephyr-elf/bin/xtensa-espressif_esp32_zephyr-elf-gdb",
+  "espOpenocdPath": "/home/vscode/openocd-esp32/bin/openocd",
+  
+  "cortex-debug.variableUseNaturalFormat": false,
+  "files.associations": {
+    "ff_gen_drv.h": "c",
+    "functional": "c",
+    "*.xc": "cpp",
+    "*.tcc": "c",
+    "bitset": "c",
+    "typeinfo": "c",
+    "array": "c",
+    "string": "c",
+    "string_view": "c",
+    "initializer_list": "c",
+    "regex": "c",
+    "cryptography.h": "c"
+  },
+  "C_Cpp.default.compilerPath": "/home/vscode/zephyr-sdk-1.0.1/gnu/xtensa-espressif_esp32_zephyr-elf/bin/xtensa-espressif_esp32_zephyr-elf-gcc",
+  "cmake.sourceDirectory": "/home/vscode/project/app",
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "[javascript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[c]": {
+    "editor.defaultFormatter": "ms-vscode.cpptools"
+  },
+  "VsCodeTaskButtons.showCounter": false,
+  "VsCodeTaskButtons.tasks": [
+    {
+      "label": "$(rocket) Build",
+      "task": "build",
+      "color": "default",
+      "alignment": "left"
+    },
+    {
+      "label": "$(rocket) Clean Build",
+      "task": "Clean Build",
+      "color": "default",
+      "alignment": "left"
+    },
+/*    
+    {
+      "label": "$(rocket) Flash",
+      "task": "Flash",
+      "color": "default",
+      "alignment": "left"
+    },
+    {
+      "label": "$(rocket) Start OpenOCD Server",
+      "task": "Start OpenOCD Server",
+      "color": "default",
+      "alignment": "left"
+    }*/
+  ]
+}
