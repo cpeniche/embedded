@@ -12,7 +12,7 @@
     {
       "label": "Flash",
       "type": "shell",
-      "command": "export PATH=$PATH:/home/vscode/.local/share/pipx/venvs/west/bin; cd ~/zephyr; west flash --skip-rebuild -r openocd -d ${workspaceFolder}/build",
+      "command": "export PATH=$PATH:/home/vscode/.local/share/pipx/venvs/west/bin; cd ~/zephyr; west flash --no-rebuild -r openocd --openocd-search /home/vscode/openocd-esp32/share/openocd/scripts --config board/esp32-wrover-kit-3.3v.cfg --flash-address=0x1000 -d ${workspaceFolder}/build",
       "group": "build",
       "problemMatcher": []
     },

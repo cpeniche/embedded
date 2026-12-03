@@ -6,7 +6,7 @@
   "configurations": [
     {
       // Flashes with the "Flash" task, then debugs over the WROVER-KIT on-board FT2232 JTAG (JTAG jumpers fitted).
-      // appimage_offset must match CONFIG_FLASH_LOAD_OFFSET (see build/zephyr/.config).
+      // appimage_offset is 0x1000 on ESP32 simple boot (CONFIG_BOOTLOADER_OFFSET_IN_FLASH), not CONFIG_FLASH_LOAD_OFFSET.
       "cwd": "${workspaceRoot}",
       "executable": "${workspaceFolder}/build/zephyr/zephyr.elf",
       "name": "ESP-WROVER-KIT OpenOCD",
@@ -15,7 +15,7 @@
       "servertype": "openocd",
       "serverpath": "${config:espOpenocdPath}",
       "configFiles": [
-        "/home/vscode/zephyr/boards/espressif/esp_wrover_kit/support/openocd.cfg"
+        "/home/vscode/openocd-esp32/share/openocd/scripts/board/esp32-wrover-kit-3.3v.cfg"
       ],
       "armToolchainPath": "${config:esp32ToolchainPath}",
       "toolchainPrefix": "xtensa-espressif_esp32_zephyr-elf",
@@ -23,7 +23,7 @@
       "preLaunchTask": "Flash",
       "overrideLaunchCommands": [
         "set remote hardware-watchpoint-limit 2",
-        "monitor esp appimage_offset 0x0",
+        "monitor esp appimage_offset 0x1000",
         "monitor reset halt",
         "maintenance flush register-cache"
       ],
@@ -45,14 +45,14 @@
       "servertype": "openocd",
       "serverpath": "${config:espOpenocdPath}",
       "configFiles": [
-        "/home/vscode/zephyr/boards/espressif/esp_wrover_kit/support/openocd.cfg"
+        "/home/vscode/openocd-esp32/share/openocd/scripts/board/esp32-wrover-kit-3.3v.cfg"
       ],
       "armToolchainPath": "${config:esp32ToolchainPath}",
       "toolchainPrefix": "xtensa-espressif_esp32_zephyr-elf",
       "gdbPath": "${config:esp32GDBPath}",
       "overrideAttachCommands": [
         "set remote hardware-watchpoint-limit 2",
-        "monitor esp appimage_offset 0x0",
+        "monitor esp appimage_offset 0x1000",
         "monitor halt",
         "maintenance flush register-cache"
       ],

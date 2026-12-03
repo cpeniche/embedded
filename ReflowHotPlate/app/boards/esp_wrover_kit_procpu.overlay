@@ -20,6 +20,11 @@
 	};
 };
 
+/* The board enables SPI2 on GPIO12-15; its driver would take the JTAG pins at boot. */
+&spi2 {
+	status = "disabled";
+};
+
 &spim3_default {
 	group1 {
 		pinmux = <SPIM3_MISO_GPIO25>,
