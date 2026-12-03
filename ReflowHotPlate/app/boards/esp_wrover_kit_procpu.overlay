@@ -18,6 +18,13 @@
 	aliases {
 		rtd0 = &max31865;
 	};
+
+	/* Hot plate heater: zero-cross SSR input on GPIO26 (high = heater on).
+	 * Fit a pull-down on the SSR input so it stays off while the ESP32 resets.
+	 */
+	zephyr,user {
+		heater-gpios = <&gpio0 26 GPIO_ACTIVE_HIGH>;
+	};
 };
 
 /* The board enables SPI2 on GPIO12-15; its driver would take the JTAG pins at boot. */

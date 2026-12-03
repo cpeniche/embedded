@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflow hot plate</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d232b; --muted: #677382; --line: #e3e7ec;
+    --plate: #d9480f; --target: #1c7ed6; --duty: #adb5bd; --stop: #c92a2a; --ok: #2b8a3e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171b; --card: #1d2127; --text: #e9ecef; --muted: #8b95a1; --line: #2c3239;
+      --plate: #ff7a45; --target: #4dabf7; --duty: #5c656f; --stop: #e03131; --ok: #51cf66;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+  .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  select, button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line);
+                   background: var(--card); color: var(--text); }
+  button { cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  #start { background: var(--ok); color: #fff; border: none; }
+  #stop { background: var(--stop); color: #fff; border: none; margin-left: auto; min-width: 140px; }
+  #msg { color: var(--stop); min-height: 1.4em; }
+  #fault { color: var(--stop); font-weight: 600; }
+  #conn { font-size: 13px; font-weight: 400; color: var(--muted); }
+  #conn.lost { color: var(--stop); font-weight: 600; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px;
+                         vertical-align: middle; background: var(--c); }
+  canvas { width: 100%; height: 320px; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reflow hot plate <span id="conn">connecting…</span></h1>
+
+  <div class="card stats">
+    <div class="stat"><div class="label">Plate</div><div class="value" id="plate">–</div></div>
+    <div class="stat"><div class="label">Target</div><div class="value" id="target">–</div></div>
+    <div class="stat"><div class="label">Heater</div><div class="value" id="duty">–</div></div>
+    <div class="stat"><div class="label">State</div><div class="value" id="mode">–</div></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <select id="profile" aria-label="Profile"></select>
+      <button id="start">Start</button>
+      <button id="stop">STOP</button>
+    </div>
+    <div id="msg"></div>
+    <div id="fault"></div>
+  </div>
+
+  <div class="card">
+    <div class="legend">
+      <span style="--c: var(--plate)">Plate °C</span>
+      <span style="--c: var(--target)">Target °C</span>
+      <span style="--c: var(--duty)">Heater %</span>
+    </div>
+    <canvas id="chart"></canvas>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const HISTORY_S = 600;          /* idle: keep the last 10 minutes */
+let profiles = [];
+let samples = [];               /* {t, plate, target, duty} */
+let lastMode = null;
+let t0 = performance.now();
+
+const fmt = (v, unit) => (v === null || v === undefined) ? "–" : v.toFixed(1) + unit;
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ cache: "no-store" }, opts));
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || ("HTTP " + r.status));
+  return body;
+}
+
+async function loadProfiles() {
+  profiles = await api("/api/profiles");
+  $("profile").innerHTML = profiles.map(p =>
+    `<option value="${p.name}">${p.desc} (${Math.round(p.length_s / 60)} min)</option>`).join("");
+}
+
+function update(s) {
+  const running = s.mode !== "idle";
+  if (s.mode === "profile" && lastMode !== "profile") { samples = []; t0 = performance.now(); }
+  lastMode = s.mode;
+
+  const t = s.mode === "profile" ? s.elapsed_s : (performance.now() - t0) / 1000;
+  samples.push({ t, plate: s.temp_valid ? s.temp_c : null,
+                 target: s.mode === "profile" ? s.target_c : null, duty: s.duty });
+  if (s.mode !== "profile") samples = samples.filter(p => p.t > t - HISTORY_S);
+
+  $("plate").textContent = s.temp_valid ? fmt(s.temp_c, " °C") : "no sensor";
+  $("target").textContent = s.mode === "profile" ? fmt(s.target_c, " °C") : "–";
+  $("duty").textContent = fmt(s.duty, " %");
+  $("mode").textContent = s.mode === "profile"
+    ? `${s.profile} ${s.elapsed_s}/${s.length_s} s` : s.mode;
+  $("fault").textContent = s.fault ? "Last fault: " + s.fault : "";
+  $("start").disabled = running || !s.temp_valid;
+  $("profile").disabled = running;
+  draw();
+}
+
+async function poll() {
+  if (!profiles.length) loadProfiles().catch(() => {});
+  try {
+    update(await api("/api/status"));
+    $("conn").textContent = "connected"; $("conn").className = "";
+  } catch (e) {
+    $("conn").textContent = "connection lost"; $("conn").className = "lost";
+  }
+}
+
+$("start").onclick = async () => {
+  const p = profiles.find(x => x.name === $("profile").value);
+  if (!p) return;
+  if (!confirm(`Start ${p.desc}?\n\nThe plate will heat to ${Math.round(p.peak_c)} °C. ` +
+               `Stay with it until the run finishes.`)) return;
+  $("msg").textContent = "";
+  try { await api("/api/start", { method: "POST", body: p.name }); }
+  catch (e) { $("msg").textContent = e.message; }
+  poll();
+};
+
+$("stop").onclick = async () => {
+  try { await api("/api/stop", { method: "POST" }); $("msg").textContent = ""; }
+  catch (e) { $("msg").textContent = "Stop failed: " + e.message; }
+  poll();
+};
+
+function draw() {
+  const c = $("chart"), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement);
+  const col = (n) => css.getPropertyValue(n).trim();
+
+  const pad = { l: 40, r: 40, t: 8, b: 24 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const tMax = Math.max(60, ...samples.map(p => p.t));
+  const tMin = lastMode === "profile" ? 0 : Math.max(0, tMax - HISTORY_S);
+  const temps = samples.flatMap(p => [p.plate, p.target]).filter(v => v !== null);
+  const yMax = Math.max(100, Math.ceil((Math.max(...temps, 0) + 10) / 50) * 50);
+  const x = (t) => pad.l + (t - tMin) / Math.max(1, tMax - tMin) * pw;
+  const yT = (v) => pad.t + ph - v / yMax * ph;
+  const yD = (v) => pad.t + ph - v / 100 * ph;
+
+  g.font = "11px system-ui, sans-serif"; g.fillStyle = col("--muted"); g.strokeStyle = col("--line");
+  g.lineWidth = 1;
+  for (let v = 0; v <= yMax; v += 50) {
+    g.beginPath(); g.moveTo(pad.l, yT(v)); g.lineTo(w - pad.r, yT(v)); g.stroke();
+    g.textAlign = "right"; g.fillText(v, pad.l - 6, yT(v) + 4);
+  }
+  g.textAlign = "left";
+  for (const v of [0, 50, 100]) g.fillText(v + "%", w - pad.r + 6, yD(v) + 4);
+  g.textAlign = "center";
+  const step = (tMax - tMin) > 300 ? 60 : 30;
+  for (let t = Math.ceil(tMin / step) * step; t <= tMax; t += step)
+    g.fillText(Math.round(t) + "s", x(t), h - 6);
+
+  const line = (key, y, color, width, dash) => {
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath();
+    let on = false;
+    for (const p of samples) {
+      if (p[key] === null) { on = false; continue; }
+      on ? g.lineTo(x(p.t), y(p[key])) : g.moveTo(x(p.t), y(p[key])); on = true;
+    }
+    g.stroke(); g.setLineDash([]);
+  };
+  line("duty", yD, col("--duty"), 1, []);
+  line("target", yT, col("--target"), 2, [6, 4]);
+  line("plate", yT, col("--plate"), 2.5, []);
+}
+
+window.addEventListener("resize", draw);
+loadProfiles().catch(() => {}).finally(() => { poll(); setInterval(poll, 1000); });
+</script>
+</body>
+</html>
