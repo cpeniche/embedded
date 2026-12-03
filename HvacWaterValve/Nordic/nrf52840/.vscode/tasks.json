@@ -35,20 +35,20 @@
       "problemMatcher": [],
       "options": {
         "env": {
-          "ZEPHYR_BASE": "home/vscode/zephyr",
-          "ZEPHYR_SDK_INSTALL_DIR": "/home/vscode/zephyr-sdk-0.17.4"
+          "ZEPHYR_BASE": "/home/vscode/zephyr",
+          "ZEPHYR_SDK_INSTALL_DIR": "/home/vscode/zephyr-sdk-1.0.1"
         }
       }
     },
     {
       "label": "Start OpenOCD Server",
       "type": "shell",
-      "command": "/home/vscode/zephyr-sdk-0.17.4/sysroots/x86_64-pokysdk-linux/usr/bin/openocd",
+      "command": "/home/vscode/zephyr-sdk-1.0.1/hosttools/sysroots/x86_64-pokysdk-linux/usr/bin/openocd",
       "args": [
         "-f",
         "/home/vscode/project/esp_usb_bridge.cfg", // Replace with your interface config
         "-f",
-        "/home/vscode/zephyr-sdk-0.17.4/sysroots/x86_64-pokysdk-linux/usr/share/openocd/scripts/target/esp32s3.cfg"
+        "/home/vscode/zephyr-sdk-1.0.1/hosttools/sysroots/x86_64-pokysdk-linux/usr/share/openocd/scripts/target/esp32s3.cfg"
         /* "-c",
         "program ${workspaceFolder}/build/zephyr/zephyr.bin 0x10000 verify reset" // Replace with your target config
         // Add any other necessary arguments*/
