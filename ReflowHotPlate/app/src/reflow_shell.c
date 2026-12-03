@@ -1,6 +1,7 @@
 /*
  * Shell front end for the reflow controller (serial console):
- *   reflow list | start <profile> | stop | status | duty <0-100> | pid [kp ki kd] | tele <on|off>
+ *   reflow list | start <profile> | stop | status | duty <0-100> | pid [kp ki kd]
+ *          | ff [k_ramp k_hold [ambient]] | tele <on|off>
  *
  * Only parses arguments and prints results: all control goes through reflow.h.
  */
@@ -79,9 +80,11 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 {
 	struct reflow_status s;
 	struct reflow_pid_gains g;
+	struct reflow_ff_gains ff;
 
 	reflow_get_status(&s);
 	reflow_get_pid(&g);
+	reflow_get_ff(&ff);
 
 	shell_print(sh, "%-10s %s", "mode", reflow_mode_name(s.mode));
 	if (s.mode == REFLOW_PROFILE) {
@@ -98,6 +101,9 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 	print_float(sh, "kp", g.kp, "");
 	print_float(sh, "ki", g.ki, "");
 	print_float(sh, "kd", g.kd, "");
+	print_float(sh, "k_ramp", ff.k_ramp, "");
+	print_float(sh, "k_hold", ff.k_hold, "");
+	print_float(sh, "ambient", ff.ambient_c, "C");
 	if (s.fault[0] != '\0') {
 		shell_print(sh, "%-10s %s", "last fault", s.fault);
 	}
@@ -159,6 +165,31 @@ static int cmd_pid(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+static int cmd_ff(const struct shell *sh, size_t argc, char **argv)
+{
+	struct reflow_ff_gains ff;
+
+	reflow_get_ff(&ff);
+	if (argc == 3 || argc == 4) {
+		if (parse_float(argv[1], &ff.k_ramp) < 0 || parse_float(argv[2], &ff.k_hold) < 0 ||
+		    (argc == 4 && parse_float(argv[3], &ff.ambient_c) < 0) ||
+		    reflow_set_ff(&ff) < 0) {
+			shell_error(sh, "Usage: reflow ff <k_ramp> <k_hold> [<ambient C>] "
+					"(gains >= 0, ambient -20..60)");
+			return -EINVAL;
+		}
+	} else if (argc != 1) {
+		shell_error(sh, "Usage: reflow ff [<k_ramp> <k_hold> [<ambient C>]]");
+		return -EINVAL;
+	}
+
+	reflow_get_ff(&ff);
+	print_float(sh, "k_ramp", ff.k_ramp, "% per C/s");
+	print_float(sh, "k_hold", ff.k_hold, "% per C above ambient");
+	print_float(sh, "ambient", ff.ambient_c, "C");
+	return 0;
+}
+
 static int cmd_tele(const struct shell *sh, size_t argc, char **argv)
 {
 	if (strcmp(argv[1], "on") == 0) {
@@ -179,6 +210,8 @@ SHELL_STATIC_SUBCMD_SET_CREATE(reflow_cmds,
 	SHELL_CMD_ARG(status, NULL, "Show mode, temperatures, duty and gains", cmd_status, 1, 0),
 	SHELL_CMD_ARG(duty, NULL, "Manual open-loop power for tuning: duty <0-100>", cmd_duty, 2, 0),
 	SHELL_CMD_ARG(pid, NULL, "Show or set gains: pid [<kp> <ki> <kd>]", cmd_pid, 1, 3),
+	SHELL_CMD_ARG(ff, NULL, "Show or set feed-forward: ff [<k_ramp> <k_hold> [<ambient C>]]",
+		      cmd_ff, 1, 3),
 	SHELL_CMD_ARG(tele, NULL, "Teleplot output: tele <on|off>", cmd_tele, 2, 0),
 	SHELL_SUBCMD_SET_END);
 

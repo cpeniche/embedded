@@ -77,6 +77,23 @@ void reflow_get_status(struct reflow_status *out);
 int reflow_set_pid(const struct reflow_pid_gains *gains);
 void reflow_get_pid(struct reflow_pid_gains *gains);
 
+/*
+ * Feed-forward added to the PID output while a profile runs:
+ *   ff = k_ramp * setpoint_slope + k_hold * (target - ambient)
+ * k_ramp: duty % per C/s of profile slope (heat capacity of the plate).
+ * k_hold: duty % per C above ambient (steady-state losses).
+ * Both 0 (default) = plain PID.
+ */
+struct reflow_ff_gains {
+	float k_ramp;
+	float k_hold;
+	float ambient_c;
+};
+
+/* -EINVAL if a gain is negative or ambient is outside -20..60 C. */
+int reflow_set_ff(const struct reflow_ff_gains *ff);
+void reflow_get_ff(struct reflow_ff_gains *ff);
+
 /* Teleplot lines (">plate:", ">target:", ">duty:") on the console. */
 void reflow_set_telemetry(bool on);
 

@@ -16,7 +16,11 @@
  *
  * Front ends (reflow_shell.c, later the web server) use only the API in reflow.h.
  *
- * Telemetry lines for Teleplot: ">plate:<C>", ">target:<C>", ">duty:<%>".
+ * Feed-forward (profile mode): duty = PID + k_ramp * slope + k_hold * (target - ambient),
+ * slope being the current profile segment's C/s. Gains default to 0 (plain PID).
+ *
+ * Telemetry lines for Teleplot: ">plate:<C>", ">target:<C>", ">duty:<%>",
+ * and ">ff:<%>" while a profile runs with non-zero feed-forward gains.
  */
 
 #include <string.h>
@@ -112,6 +116,20 @@ static float profile_target(const struct profile *p, float start_c, float t_s)
 	return p->pts[p->n - 1].temp_c;
 }
 
+/* Setpoint slope in C/s at time t_s (0 after the last point). */
+static float profile_slope(const struct profile *p, float start_c, float t_s)
+{
+	for (size_t i = 1; i < p->n; i++) {
+		if (t_s <= p->pts[i].t_s) {
+			float c0 = (i == 1) ? start_c : p->pts[i - 1].temp_c;
+
+			return ((float)p->pts[i].temp_c - c0) /
+			       (float)(p->pts[i].t_s - p->pts[i - 1].t_s);
+		}
+	}
+	return 0.0f;
+}
+
 static const struct profile *profile_find(const char *name)
 {
 	for (size_t i = 0; i < ARRAY_SIZE(profiles); i++) {
@@ -171,6 +189,7 @@ static struct {
 	float start_c;
 	float manual_duty;
 	float kp, ki, kd;
+	float k_ramp, k_hold, ambient_c;
 	bool telemetry;
 
 	/* last control step, for status */
@@ -185,6 +204,10 @@ static struct {
 	.kp = 5.0f,
 	.ki = 0.05f,
 	.kd = 10.0f,
+	/* Feed-forward off until measured (step test). */
+	.k_ramp = 0.0f,
+	.k_hold = 0.0f,
+	.ambient_c = 25.0f,
 	.telemetry = true,
 };
 
@@ -208,22 +231,27 @@ struct pid {
 	bool primed;
 };
 
-static float pid_step(struct pid *p, float sp, float meas, float dt)
+/*
+ * ff is the feed-forward duty added to the PID terms. Anti-windup looks at the total
+ * output, and the integral is kept so that integ + ff stays within 0..100 % (with
+ * ff = 0 that is the plain 0..100 % clamp).
+ */
+static float pid_step(struct pid *p, float sp, float meas, float dt, float ff)
 {
 	float err = sp - meas;
 	float deriv = p->primed ? -(meas - p->prev_c) / dt : 0.0f;
 	float integ = p->integ + st.ki * err * dt;
-	float out = st.kp * err + integ + st.kd * deriv;
+	float out = st.kp * err + integ + st.kd * deriv + ff;
 
 	p->prev_c = meas;
 	p->primed = true;
 
 	/* Only integrate when it does not push further into saturation. */
 	if (!((out > 100.0f && err > 0.0f) || (out < 0.0f && err < 0.0f))) {
-		p->integ = CLAMP(integ, 0.0f, 100.0f);
+		p->integ = CLAMP(integ, -ff, 100.0f - ff);
 	}
 
-	out = st.kp * err + p->integ + st.kd * deriv;
+	out = st.kp * err + p->integ + st.kd * deriv + ff;
 	return CLAMP(out, 0.0f, 100.0f);
 }
 
@@ -260,6 +288,8 @@ static void control_thread(void *a, void *b, void *c)
 		uint32_t on_ms;
 		bool tele_on;
 		float target = 0.0f;
+		float ff = 0.0f;
+		bool ff_on = false;
 		float duty;
 
 		prev_ms = now;
@@ -293,7 +323,11 @@ static void control_thread(void *a, void *b, void *c)
 				fault_locked("over-temperature");
 			} else {
 				target = profile_target(st.prof, st.start_c, t_s);
-				st.duty = pid_step(&pid, target, temp_c, dt);
+				ff = st.k_ramp * profile_slope(st.prof, st.start_c, t_s) +
+				     st.k_hold * (target - st.ambient_c);
+				ff = CLAMP(ff, 0.0f, 100.0f);
+				ff_on = (st.k_ramp > 0.0f || st.k_hold > 0.0f);
+				st.duty = pid_step(&pid, target, temp_c, dt, ff);
 			}
 		} else if (st.mode == REFLOW_MANUAL) {
 			if (temp_c > REFLOW_MANUAL_MAX_C) {
@@ -348,6 +382,9 @@ static void control_thread(void *a, void *b, void *c)
 				tele("target", target);
 			}
 			tele("duty", duty);
+			if (ff_on) {
+				tele("ff", ff);
+			}
 		}
 
 		k_sleep(K_TIMEOUT_ABS_MS(next_ms));
@@ -574,6 +611,31 @@ void reflow_get_pid(struct reflow_pid_gains *gains)
 	gains->kp = st.kp;
 	gains->ki = st.ki;
 	gains->kd = st.kd;
+	k_mutex_unlock(&st_lock);
+}
+
+int reflow_set_ff(const struct reflow_ff_gains *ff)
+{
+	/* Written so that NaN is rejected too. */
+	if (!(ff->k_ramp >= 0.0f && ff->k_hold >= 0.0f && ff->ambient_c >= -20.0f &&
+	      ff->ambient_c <= 60.0f)) {
+		return -EINVAL;
+	}
+
+	k_mutex_lock(&st_lock, K_FOREVER);
+	st.k_ramp = ff->k_ramp;
+	st.k_hold = ff->k_hold;
+	st.ambient_c = ff->ambient_c;
+	k_mutex_unlock(&st_lock);
+	return 0;
+}
+
+void reflow_get_ff(struct reflow_ff_gains *ff)
+{
+	k_mutex_lock(&st_lock, K_FOREVER);
+	ff->k_ramp = st.k_ramp;
+	ff->k_hold = st.k_hold;
+	ff->ambient_c = st.ambient_c;
 	k_mutex_unlock(&st_lock);
 }
 

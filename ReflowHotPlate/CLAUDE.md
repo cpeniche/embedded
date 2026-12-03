@@ -54,8 +54,9 @@ start). A 1 kΩ resistor in place of the PT1000 reads ~0 C for bench tests.
   (-20..300 C), over-temperature (peak + 15 C), manual cut-off 200 C, thermal runaway
   (< 5 C rise in 60 s at full power), start only below 60 C. Hardware watchdog (TIMG0):
   heater off after 3 s without a feed, chip reset after 6 s; watchdog reset logged at boot.
-- `src/reflow_shell.c`: `reflow list | start <p> | stop | status | duty <0-100> | pid [kp ki kd] | tele <on|off>`.
-  Teleplot lines `>plate:`, `>target:`, `>duty:` on the console (on by default).
+- `src/reflow_shell.c`: `reflow list | start <p> | stop | status | duty <0-100> | pid [kp ki kd] |
+  ff [k_ramp k_hold [ambient]] | tele <on|off>`.
+  Teleplot lines `>plate:`, `>target:`, `>duty:` (and `>ff:` when feed-forward is on) on the console (on by default).
 - `src/wifi.c`: station mode with credentials stored via the shell
   (`wifi cred add -s "<SSID>" -k 1 -p "<pw>"`, `wifi cred auto_connect`), kept in the flash
   `storage` partition (survives reflashing). Driver reconnects after drops.
@@ -77,9 +78,10 @@ Not yet tested on hardware: heater output, PID, watchdog trip (no SSR/sensor con
 Open items, in the order discussed:
 1. Connect the PT1000 (or 1 kΩ test resistor) and the SSR with a pull-down.
 2. Step test (`reflow duty 50`), then tune PID gains (defaults kp 5, ki 0.05, kd 10 are guesses).
-3. **Feed-forward** for ramps (proposed, not implemented):
-   `duty = PID + K_ramp * setpoint_slope + K_hold * (target - ambient)`, gains default 0,
-   shell command `reflow ff`; values from the step test. Fixes ramp lag and peak overshoot.
+3. **Feed-forward** for ramps: implemented (`reflow ff`), untested on hardware, gains default 0.
+   `duty = PID + k_ramp * setpoint_slope + k_hold * (target - ambient)` (ambient default 25 C);
+   integral clamped so integ + ff stays in 0..100. Gains not persisted (lost on reset).
+   Set the values from the step test.
 4. Web page has **no authentication**: anyone on the LAN can start the heater. Options
    discussed: password, or a physical arm button on the board.
 5. Optional later: Wi-Fi setup page (SoftAP provisioning), LVGL chart on the kit's LCD.

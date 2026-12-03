@@ -25,7 +25,8 @@
         "ms-vscode.cpptools",
         "rafaelrenanpacheco.darcula-theme",
         "vscode-icons-team.vscode-icons",
-        "spencerwmiles.vscode-task-buttons"
+        "spencerwmiles.vscode-task-buttons",
+        "Anthropic.claude-code"
       ],
       "settings": {
         "terminal.integrated.defaultProfile.linux": "bash"
