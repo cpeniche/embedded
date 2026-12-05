@@ -1,0 +1,19 @@
+(version 1)
+
+# 120 VAC mains: reinforced isolation to the low-voltage side.
+(rule "mains_to_lv_clearance"
+  (condition "A.NetClass == 'Mains' && B.NetClass != 'Mains'")
+  (constraint clearance (min 6mm)))
+
+(rule "mains_to_lv_creepage"
+  (condition "A.NetClass == 'Mains' && B.NetClass != 'Mains'")
+  (constraint creepage (min 6mm)))
+
+# Between mains nets (L, N, heater, gate): keep routed copper well apart.
+# Pads inside one footprint (TO-220, optotriac) are excluded.
+(rule "mains_tracks"
+  (condition "A.NetClass == 'Mains' && B.NetClass == 'Mains' && A.Type != 'Pad'")
+  (constraint clearance (min 1.5mm)))
+
+(rule "board_edge"
+  (constraint edge_clearance (min 0.5mm)))
